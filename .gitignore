@@ -1,0 +1,6 @@
+node_modules/
+*.psd
+*.ai
+*.png
+package.json
+package-lock.json

@@ -1,0 +1,1727 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>刘看山 AI 任务系统</title>
+<style>
+  :root {
+    --zhihu-blue: #1A6FFF;
+    --zhihu-blue-glow: #4D94FF;
+    --bg-abyss: #080B10;
+    --bg-deep: #0C1018;
+    --bg-card: #131820;
+    --bg-card-hover: #181E28;
+    --bg-input: #1A1F2B;
+    --text-primary: #EDEDF0;
+    --text-secondary: #8B8F98;
+    --text-muted: #555A63;
+    --border: #1E2530;
+    --border-glow: #2A3345;
+    --accent-gold: #F0C060;
+    --accent-gold-glow: #F5D78A;
+    --red-scarf: #D43535;
+    --white: #FFFFFF;
+    --radius: 14px;
+    --radius-lg: 22px;
+    --kanshan-fur: #F8F4EC;
+    --kanshan-fur-dark: #E8DDD0;
+    --kanshan-scarf: #D43535;
+    --kanshan-scarf-light: #E85050;
+    --kanshan-glow: rgba(240, 192, 96, 0.15);
+    --font-stack: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  /* ══════════ SCROLLBAR HIDE ══════════ */
+  * { scrollbar-width: none; }
+  *::-webkit-scrollbar { display: none; }
+
+  body {
+    font-family: var(--font-stack);
+    background: #05070D;
+    color: var(--text-primary);
+    width: 100vw;
+    height: 100vh;
+    overflow: hidden;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    /* Subtle radial background */
+    background: radial-gradient(ellipse at 50% 30%, #0F1722 0%, #080B13 40%, #04060C 100%);
+  }
+
+  /* Phone frame */
+  .phone-frame {
+    width: 390px;
+    height: 844px;
+    background: var(--bg-abyss);
+    border-radius: 32px;
+    position: relative;
+    overflow: hidden;
+    box-shadow:
+      0 0 0 1.5px #232A35,
+      0 0 0 5px #0D1017,
+      0 0 0 7px #1A202B,
+      0 30px 80px rgba(0,0,0,0.6),
+      0 0 120px rgba(26,111,255,0.04);
+  }
+
+  @media (max-width: 420px) {
+    .phone-frame {
+      width: 100vw;
+      height: 100vh;
+      border-radius: 0;
+      box-shadow: none;
+    }
+  }
+
+  /* ══════════ AMBIENT BACKGROUND ══════════ */
+  .ambient-bg {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 0;
+    opacity: 0.4;
+  }
+  .ambient-bg::before {
+    content: '';
+    position: absolute;
+    top: -60%;
+    left: -30%;
+    width: 160%;
+    height: 160%;
+    background: radial-gradient(ellipse at 50% 40%, rgba(26,111,255,0.04) 0%, transparent 60%),
+                radial-gradient(ellipse at 30% 70%, rgba(240,192,96,0.03) 0%, transparent 50%);
+    animation: ambientShift 12s ease-in-out infinite;
+  }
+  @keyframes ambientShift {
+    0%, 100% { transform: translate(0, 0) rotate(0deg); }
+    33% { transform: translate(10px, -8px) rotate(1deg); }
+    66% { transform: translate(-5px, 5px) rotate(-0.5deg); }
+  }
+
+  /* Screens */
+  .screen {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    opacity: 0;
+    pointer-events: none;
+    transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1), transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
+    transform: translateY(16px) scale(0.98);
+    z-index: 1;
+  }
+  .screen.active {
+    opacity: 1;
+    pointer-events: all;
+    transform: translateY(0) scale(1);
+  }
+
+  /* ══════════ SCREEN 0: FEED ══════════ */
+  #screen-feed { background: #0B0F17; padding: 0; }
+  .feed-header {
+    padding: 48px 20px 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: linear-gradient(180deg, #0E121B 0%, #0B0F17 100%);
+    position: relative;
+    z-index: 2;
+  }
+  .feed-logo {
+    width: 38px;
+    height: 38px;
+    background: linear-gradient(135deg, #1A6FFF, #0050DD);
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 900;
+    font-size: 19px;
+    color: white;
+    box-shadow: 0 4px 16px rgba(26,111,255,0.25);
+  }
+  .feed-search {
+    flex: 1;
+    height: 38px;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 19px;
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    color: var(--text-muted);
+    font-size: 14px;
+  }
+  .feed-content {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 20px 20px;
+    position: relative;
+    z-index: 2;
+  }
+  .feed-card {
+    background: var(--bg-card);
+    border-radius: var(--radius);
+    padding: 18px;
+    margin-bottom: 10px;
+    border: 1px solid rgba(255,255,255,0.03);
+    transition: all 0.25s;
+    cursor: default;
+  }
+  .feed-card:hover { background: var(--bg-card-hover); border-color: rgba(255,255,255,0.06); }
+  .feed-card h3 {
+    font-size: 16px;
+    font-weight: 600;
+    margin-bottom: 8px;
+    line-height: 1.4;
+    color: #D5D8DF;
+  }
+  .feed-card p {
+    font-size: 13px;
+    color: var(--text-secondary);
+    line-height: 1.5;
+    display: -webkit-box;
+    -webkit-line-clamp: 2;
+    -webkit-box-orient: vertical;
+    overflow: hidden;
+  }
+  .feed-card .meta {
+    font-size: 12px;
+    color: var(--text-muted);
+    margin-top: 12px;
+    display: flex;
+    gap: 18px;
+  }
+
+  /* Notification */
+  .notif-overlay {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    z-index: 20;
+  }
+  .notif-toast {
+    position: absolute;
+    bottom: 80px;
+    right: 12px;
+    left: 12px;
+    background: linear-gradient(135deg, #181F2C 0%, #151B26 100%);
+    border: 1px solid #2A3348;
+    border-radius: var(--radius-lg);
+    padding: 18px 16px;
+    display: flex;
+    gap: 14px;
+    cursor: pointer;
+    pointer-events: all;
+    opacity: 0;
+    transform: translateY(24px) scale(0.95);
+    transition: all 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    box-shadow: 0 8px 40px rgba(0,0,0,0.5), 0 0 0 1px rgba(255,255,255,0.04) inset;
+  }
+  .notif-toast.visible {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+  .notif-toast:hover {
+    border-color: #3A4560;
+    box-shadow: 0 12px 48px rgba(0,0,0,0.6), 0 0 24px rgba(240,192,96,0.06), 0 0 0 1px rgba(255,255,255,0.06) inset;
+  }
+  .notif-avatar {
+    width: 48px;
+    height: 48px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 28px;
+    flex-shrink: 0;
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 0 20px rgba(240,192,96,0.2), 0 4px 12px rgba(0,0,0,0.3);
+  }
+  .notif-avatar .fox-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    border-radius: 14px;
+  }
+  .notif-body { flex: 1; min-width: 0; }
+  .notif-body .title {
+    font-size: 15px;
+    font-weight: 700;
+    color: #E8E8ED;
+    letter-spacing: 0.3px;
+  }
+  .notif-body .subtitle {
+    font-size: 12px;
+    color: var(--text-secondary);
+    margin-top: 5px;
+  }
+  /* Notification pulse ring */
+  .notif-avatar::before {
+    content: '';
+    position: absolute;
+    inset: -3px;
+    border-radius: 17px;
+    border: 1.5px solid rgba(240,192,96,0.35);
+    animation: notifPulse 2.5s ease-in-out infinite;
+  }
+  @keyframes notifPulse {
+    0%, 100% { opacity: 0.5; transform: scale(1); }
+    50% { opacity: 1; transform: scale(1.06); }
+  }
+
+  /* ══════════ SCREEN 1: AWAKEN ══════════ */
+  #screen-awaken {
+    background: radial-gradient(ellipse at 50% 35%, #11192A 0%, #0A0E18 60%, #060910 100%);
+    align-items: center;
+    justify-content: center;
+    padding: 50px 32px;
+  }
+  .awaken-text {
+    text-align: center;
+    margin-bottom: 6px;
+    font-size: 20px;
+    font-weight: 700;
+    color: #E0E2E9;
+    letter-spacing: 0.5px;
+  }
+  .awaken-sub {
+    text-align: center;
+    font-size: 14px;
+    color: var(--text-secondary);
+    line-height: 1.7;
+    margin-bottom: 14px;
+  }
+  .awaken-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    justify-content: center;
+    margin-bottom: 24px;
+  }
+  .awaken-tag {
+    padding: 8px 16px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 22px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    letter-spacing: 0.3px;
+  }
+  .awaken-note {
+    text-align: center;
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-bottom: 36px;
+    line-height: 1.8;
+  }
+  .awaken-note strong { color: #C5C8D2; }
+  .awaken-btn {
+    width: 100%;
+    max-width: 220px;
+    padding: 15px;
+    border-radius: 26px;
+    border: none;
+    font-size: 16px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    background: linear-gradient(135deg, #1A6FFF 0%, #0055E8 100%);
+    color: white;
+    letter-spacing: 1px;
+    box-shadow: 0 6px 28px rgba(26,111,255,0.3), 0 0 0 1px rgba(255,255,255,0.08) inset;
+  }
+  .awaken-btn:hover { transform: scale(1.03); box-shadow: 0 8px 36px rgba(26,111,255,0.45); }
+  .awaken-btn:active { transform: scale(0.98); }
+  .awaken-btn.secondary {
+    background: transparent;
+    border: 1.5px solid rgba(255,255,255,0.08);
+    color: var(--text-secondary);
+    margin-top: 10px;
+    box-shadow: none;
+  }
+  .awaken-btn.secondary:hover { border-color: rgba(255,255,255,0.18); box-shadow: 0 0 20px rgba(255,255,255,0.03); }
+
+  /* ══════════ SCREEN 2: MIRROR HALL ══════════ */
+  #screen-mirror {
+    background: radial-gradient(ellipse at 50% 30%, #0F1725 0%, #080C15 100%);
+  }
+  .mirror-header {
+    padding: 48px 20px 14px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    background: rgba(8,11,18,0.8);
+    backdrop-filter: blur(20px);
+    z-index: 2;
+  }
+  .mirror-header .fox-mini {
+    width: 34px;
+    height: 34px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 11px;
+    overflow: hidden;
+    box-shadow: 0 0 16px rgba(240,192,96,0.15);
+  }
+  .mirror-header .fox-mini .fox-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .mirror-header span {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-secondary);
+    letter-spacing: 0.3px;
+  }
+  .mirror-chat {
+    flex: 1;
+    overflow-y: auto;
+    padding: 22px 18px;
+    display: flex;
+    flex-direction: column;
+    gap: 14px;
+  }
+  .chat-msg {
+    display: flex;
+    gap: 10px;
+    animation: msgSlideIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+  }
+  @keyframes msgSlideIn {
+    from { opacity: 0; transform: translateY(12px); }
+    55% { opacity: 1; transform: translateY(-2px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .chat-msg.from-fox { align-items: flex-start; }
+  .chat-msg.from-user { align-items: flex-start; flex-direction: row-reverse; }
+  .chat-msg.from-user .chat-bubble {
+    background: linear-gradient(135deg, #1A6FFF, #0050DD);
+    color: white;
+    border-radius: 18px 6px 18px 18px;
+    box-shadow: 0 4px 16px rgba(26,111,255,0.2);
+  }
+  .chat-msg.from-fox .chat-bubble {
+    background: linear-gradient(135deg, #141A26, #111720);
+    color: #D0D3DB;
+    border-radius: 6px 18px 18px 18px;
+    border: 1px solid rgba(255,255,255,0.05);
+  }
+  .chat-avatar {
+    width: 38px;
+    height: 38px;
+    border-radius: 13px;
+    flex-shrink: 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 22px;
+    box-shadow: 0 2px 10px rgba(0,0,0,0.3);
+  }
+  .chat-avatar.fox-avatar {
+    box-shadow: 0 0 18px rgba(240,192,96,0.12);
+    overflow: hidden;
+    border-radius: 13px;
+  }
+  .chat-avatar.fox-avatar .fox-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .chat-bubble {
+    max-width: 72%;
+    padding: 14px 18px;
+    font-size: 14px;
+    line-height: 1.6;
+    position: relative;
+    letter-spacing: 0.2px;
+  }
+  .chat-options {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin-top: 2px;
+    animation: msgSlideIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.25s both;
+  }
+  .chat-option {
+    padding: 13px 18px;
+    background: rgba(255,255,255,0.025);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 20px;
+    font-size: 13.5px;
+    color: #B0B5C0;
+    cursor: pointer;
+    transition: all 0.25s;
+    text-align: center;
+    letter-spacing: 0.3px;
+  }
+  .chat-option:hover {
+    border-color: rgba(255,255,255,0.15);
+    background: rgba(255,255,255,0.05);
+    color: #D5D8E0;
+    transform: translateX(2px);
+  }
+  .chat-input-row {
+    display: flex;
+    gap: 10px;
+    padding: 14px 18px 26px;
+    border-top: 1px solid rgba(255,255,255,0.04);
+    animation: msgSlideIn 0.5s cubic-bezier(0.16, 1, 0.3, 1) 0.4s both;
+    background: rgba(8,11,18,0.6);
+    backdrop-filter: blur(10px);
+  }
+  .chat-input-row input {
+    flex: 1;
+    background: rgba(255,255,255,0.04);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: 22px;
+    padding: 13px 18px;
+    color: #D0D3DB;
+    font-size: 14px;
+    outline: none;
+    font-family: var(--font-stack);
+    transition: all 0.25s;
+  }
+  .chat-input-row input:focus {
+    border-color: var(--zhihu-blue);
+    box-shadow: 0 0 0 3px rgba(26,111,255,0.08);
+    background: rgba(255,255,255,0.06);
+  }
+  .chat-input-row input::placeholder { color: var(--text-muted); }
+  .chat-input-row button {
+    padding: 13px 22px;
+    border-radius: 22px;
+    border: none;
+    background: linear-gradient(135deg, #1A6FFF, #0050DD);
+    color: white;
+    font-weight: 700;
+    font-size: 14px;
+    cursor: pointer;
+    transition: all 0.25s;
+    box-shadow: 0 4px 16px rgba(26,111,255,0.25);
+  }
+  .chat-input-row button:hover:not(:disabled) { transform: scale(1.04); box-shadow: 0 6px 22px rgba(26,111,255,0.35); }
+  .chat-input-row button:disabled { opacity: 0.3; cursor: default; box-shadow: none; }
+
+  .pause-indicator {
+    text-align: center;
+    padding: 24px;
+    color: var(--text-muted);
+    font-size: 13px;
+    animation: pulseFade 2.5s ease-in-out infinite;
+    letter-spacing: 2px;
+  }
+  @keyframes pulseFade {
+    0%, 100% { opacity: 0.3; }
+    50% { opacity: 0.8; }
+  }
+
+  .typing-dots {
+    display: flex;
+    gap: 5px;
+    padding: 6px 0;
+    animation: msgSlideIn 0.3s ease both;
+  }
+  .typing-dots span {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: var(--text-muted);
+    animation: dotBounce 1.4s ease-in-out infinite;
+  }
+  .typing-dots span:nth-child(2) { animation-delay: 0.15s; }
+  .typing-dots span:nth-child(3) { animation-delay: 0.3s; }
+  @keyframes dotBounce {
+    0%, 60%, 100% { opacity: 0.2; transform: translateY(0); }
+    30% { opacity: 1; transform: translateY(-6px); }
+  }
+
+  /* ══════════ SCREEN 3: COMPASS ══════════ */
+  #screen-compass {
+    background: radial-gradient(ellipse at 50% 25%, #0F1A2E 0%, #080C15 100%);
+    padding: 48px 24px 36px;
+    overflow-y: auto;
+  }
+  .compass-header {
+    text-align: center;
+    margin-bottom: 20px;
+  }
+  .compass-header .fox-stat {
+    width: 60px;
+    height: 60px;
+    border-radius: 50%;
+    margin: 0 auto 14px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    overflow: hidden;
+    box-shadow: 0 0 36px rgba(240,192,96,0.15), 0 6px 20px rgba(0,0,0,0.4);
+  }
+  .compass-header .fox-stat .fox-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+  }
+  .compass-header h2 {
+    font-size: 19px;
+    font-weight: 700;
+    color: #C0C5D2;
+    letter-spacing: 1px;
+  }
+  .radar-container {
+    width: 270px;
+    height: 270px;
+    margin: 0 auto 28px;
+    position: relative;
+  }
+  .radar-container::after {
+    content: '';
+    position: absolute;
+    inset: -20px;
+    border-radius: 50%;
+    background: radial-gradient(circle, rgba(26,111,255,0.04) 0%, transparent 70%);
+    pointer-events: none;
+  }
+  .radar-container canvas {
+    width: 100%;
+    height: 100%;
+    position: relative;
+    z-index: 1;
+    filter: drop-shadow(0 0 10px rgba(26,111,255,0.2));
+  }
+  .discovery-card {
+    background: linear-gradient(135deg, #141B2A, #111720);
+    border-radius: var(--radius);
+    padding: 22px;
+    margin-bottom: 14px;
+    border: 1px solid rgba(255,255,255,0.04);
+    box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+  }
+  .discovery-card .label {
+    font-size: 11px;
+    text-transform: uppercase;
+    letter-spacing: 1.5px;
+    color: var(--text-muted);
+    margin-bottom: 10px;
+    font-weight: 600;
+  }
+  .discovery-card .finding {
+    font-size: 15px;
+    line-height: 1.7;
+    color: #C8CDD8;
+  }
+  .action-card {
+    background: linear-gradient(135deg, #152040 0%, #0F182C 100%);
+    border: 1px solid rgba(26,111,255,0.15);
+    border-radius: var(--radius-lg);
+    padding: 22px;
+    margin-bottom: 22px;
+    cursor: pointer;
+    transition: all 0.35s cubic-bezier(0.16, 1, 0.3, 1);
+    position: relative;
+    overflow: hidden;
+    box-shadow: 0 4px 24px rgba(0,0,0,0.25);
+  }
+  .action-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    background: radial-gradient(ellipse at 80% 20%, rgba(26,111,255,0.08) 0%, transparent 60%);
+    opacity: 0;
+    transition: opacity 0.35s;
+  }
+  .action-card:hover::before { opacity: 1; }
+  .action-card:hover {
+    border-color: rgba(26,111,255,0.4);
+    transform: translateY(-3px);
+    box-shadow: 0 8px 36px rgba(0,0,0,0.4), 0 0 40px rgba(26,111,255,0.08);
+  }
+  .action-card .action-label {
+    font-size: 11px;
+    letter-spacing: 1.5px;
+    color: var(--zhihu-blue-glow);
+    margin-bottom: 10px;
+    font-weight: 700;
+    position: relative;
+    z-index: 1;
+  }
+  .action-card .action-title {
+    font-size: 17px;
+    font-weight: 700;
+    margin-bottom: 10px;
+    color: #E0E3EA;
+    position: relative;
+    z-index: 1;
+  }
+  .action-card .action-why {
+    font-size: 13.5px;
+    color: var(--text-secondary);
+    line-height: 1.6;
+    position: relative;
+    z-index: 1;
+  }
+  .action-card .action-arrow {
+    position: absolute;
+    right: 22px;
+    bottom: 22px;
+    color: var(--zhihu-blue);
+    font-size: 22px;
+    z-index: 1;
+    transition: transform 0.3s;
+  }
+  .action-card:hover .action-arrow { transform: translateX(4px); }
+  .fox-quote {
+    text-align: center;
+    font-size: 13px;
+    color: var(--text-muted);
+    margin-top: 8px;
+    line-height: 1.8;
+    letter-spacing: 0.3px;
+    font-style: italic;
+  }
+
+  /* ══════════ SCREEN 4: ANSWER ══════════ */
+  #screen-answer {
+    background: radial-gradient(ellipse at 50% 30%, #0F1725, #080C15);
+    padding: 48px 22px 24px;
+  }
+  .answer-question {
+    font-size: 20px;
+    font-weight: 700;
+    line-height: 1.45;
+    margin-bottom: 22px;
+    color: #D8DCE5;
+    letter-spacing: 0.2px;
+  }
+  .answer-textarea {
+    width: 100%;
+    height: 220px;
+    background: rgba(255,255,255,0.03);
+    border: 1px solid rgba(255,255,255,0.06);
+    border-radius: var(--radius);
+    color: #C8CDD8;
+    padding: 18px;
+    font-size: 14.5px;
+    line-height: 1.7;
+    resize: none;
+    outline: none;
+    font-family: var(--font-stack);
+    transition: all 0.3s;
+    letter-spacing: 0.2px;
+  }
+  .answer-textarea:focus {
+    border-color: var(--zhihu-blue);
+    box-shadow: 0 0 0 4px rgba(26,111,255,0.06);
+    background: rgba(255,255,255,0.05);
+  }
+  .answer-textarea::placeholder { color: var(--text-muted); }
+  .answer-submit {
+    width: 100%;
+    margin-top: 18px;
+    padding: 15px;
+    border-radius: 26px;
+    border: none;
+    background: linear-gradient(135deg, #1A6FFF, #0050DD);
+    color: white;
+    font-weight: 700;
+    font-size: 15.5px;
+    cursor: pointer;
+    transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+    box-shadow: 0 6px 28px rgba(26,111,255,0.3);
+    letter-spacing: 0.5px;
+  }
+  .answer-submit:hover { transform: scale(1.02); box-shadow: 0 8px 36px rgba(26,111,255,0.45); }
+  .answer-submit:active { transform: scale(0.98); }
+  .answer-back {
+    background: transparent;
+    border: 1.5px solid rgba(255,255,255,0.08);
+    color: var(--text-secondary);
+    margin-top: 10px;
+    box-shadow: none;
+    font-weight: 600;
+  }
+  .answer-back:hover { border-color: rgba(255,255,255,0.18); box-shadow: 0 0 20px rgba(255,255,255,0.03); }
+
+  /* ══════════ SCREEN 5: COMPLETION ══════════ */
+  #screen-complete {
+    background: radial-gradient(ellipse at 50% 35%, #11192A 0%, #080C15 70%, #04070D 100%);
+    align-items: center;
+    justify-content: center;
+    padding: 50px 32px;
+    text-align: center;
+  }
+  .complete-fox {
+    margin: 0 auto 32px;
+    animation: foxCompletionGlow 3s ease-in-out infinite;
+  }
+  @keyframes foxCompletionGlow {
+    0%, 100% { filter: drop-shadow(0 0 48px rgba(240,192,96,0.2)); }
+    50% { filter: drop-shadow(0 0 72px rgba(240,192,96,0.35)); }
+  }
+  .complete-words {
+    font-size: 36px;
+    font-weight: 800;
+    color: #E8EAF0;
+    letter-spacing: 4px;
+    margin-bottom: 20px;
+    animation: fadeInScale 1s cubic-bezier(0.16, 1, 0.3, 1) 0.4s both;
+  }
+  @keyframes fadeInScale {
+    from { opacity: 0; transform: translateY(20px) scale(0.85); }
+    55% { opacity: 1; transform: translateY(-4px) scale(1.03); }
+    75% { transform: translateY(1px) scale(0.99); }
+    to { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  .complete-sub {
+    font-size: 14.5px;
+    color: var(--text-muted);
+    line-height: 1.8;
+    letter-spacing: 0.3px;
+    animation: fadeInScale 0.8s cubic-bezier(0.16, 1, 0.3, 1) 0.8s both;
+  }
+  .fox-badge {
+    display: inline-block;
+    padding: 8px 20px;
+    background: rgba(240,192,96,0.05);
+    border-radius: 22px;
+    font-size: 12.5px;
+    color: var(--accent-gold);
+    margin-top: 28px;
+    border: 1px solid rgba(240,192,96,0.15);
+    letter-spacing: 0.5px;
+    animation: fadeInScale 0.6s cubic-bezier(0.16, 1, 0.3, 1) 1.2s both;
+  }
+
+  /* ══════════ OFFICIAL 3D FOX IMAGE ══════════ */
+  .fox-img {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    display: block;
+    pointer-events: none;
+    filter: drop-shadow(0 2px 6px rgba(0,0,0,0.3));
+  }
+  .fox-img.no-shadow {
+    filter: none;
+  }
+
+  /* ══════════ 3D LAYERED FOX (COMPLETION / HERO) ══════════ */
+  .fox-layered {
+    position: relative;
+    width: 180px;
+    height: 180px;
+    margin: 0 auto;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .fox-layered .fox-layer {
+    position: absolute;
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    pointer-events: none;
+    transition: transform 0.3s ease;
+  }
+  .fox-layered .fox-layer.shadow {
+    transform: translateY(8px) scale(0.92);
+    opacity: 0.35;
+    filter: blur(4px) brightness(0);
+    z-index: 1;
+  }
+  .fox-layered .fox-layer.reflection {
+    transform: translateY(-4px) scale(0.94);
+    opacity: 0.08;
+    filter: blur(12px) brightness(2);
+    z-index: 3;
+    animation: reflectionFloat 4s ease-in-out infinite;
+  }
+  .fox-layered .fox-layer.main {
+    position: relative;
+    z-index: 2;
+    filter: drop-shadow(0 8px 24px rgba(0,0,0,0.45));
+    animation: mainBreathe 4s ease-in-out infinite;
+  }
+  @keyframes reflectionFloat {
+    0%, 100% { transform: translateY(-4px) scale(0.94); opacity: 0.08; }
+    50% { transform: translateY(-8px) scale(0.96); opacity: 0.14; }
+  }
+  @keyframes mainBreathe {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-3px); }
+  }
+
+  /* ══════════ AWAKEN 3D FOX + HOLOGRAM SYSTEM ══════════ */
+  .awaken-fox-3d {
+    position: relative;
+    width: 200px;
+    height: 200px;
+    margin: 0 auto 8px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    animation: springBurst 0.75s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
+  }
+  .awaken-fox-3d .fox-layered {
+    width: 160px;
+    height: 160px;
+    z-index: 2;
+  }
+  .awaken-fox-3d .fox-layered .fox-layer.main {
+    filter: drop-shadow(0 8px 28px rgba(0,0,0,0.5)) drop-shadow(0 0 40px rgba(240,192,96,0.25));
+    animation: mainBreathe 4s ease-in-out infinite;
+  }
+  .awaken-fox-3d .fox-layered .fox-layer.shadow {
+    transform: translateY(8px) scale(0.92);
+    opacity: 0.35;
+    filter: blur(4px) brightness(0);
+    z-index: 1;
+  }
+  .awaken-fox-3d .fox-layered .fox-layer.reflection {
+    transform: translateY(-4px) scale(0.94);
+    opacity: 0.08;
+    filter: blur(12px) brightness(2);
+    z-index: 3;
+    animation: reflectionFloat 4s ease-in-out infinite;
+  }
+
+  /* Hologram rings */
+  .hologram-ring {
+    position: absolute;
+    border-radius: 50%;
+    border: 1.5px solid rgba(240,192,96,0.2);
+    pointer-events: none;
+    z-index: 1;
+  }
+  .hologram-ring.ring-1 {
+    width: 110%;
+    height: 110%;
+    border-color: rgba(240,192,96,0.22);
+    animation: ringRotate3D 8s linear infinite;
+  }
+  .hologram-ring.ring-2 {
+    width: 120%;
+    height: 120%;
+    border-color: rgba(240,192,96,0.12);
+    border-style: dashed;
+    border-width: 1px;
+    animation: ringRotate3D 12s linear infinite reverse;
+  }
+  @keyframes ringRotate3D {
+    0%   { transform: rotateX(75deg) rotateZ(0deg); }
+    100% { transform: rotateX(75deg) rotateZ(360deg); }
+  }
+
+  /* Scan line */
+  .scan-line {
+    position: absolute;
+    inset: 0;
+    z-index: 4;
+    pointer-events: none;
+    overflow: hidden;
+    border-radius: 50%;
+  }
+  .scan-line::after {
+    content: '';
+    position: absolute;
+    left: -10%;
+    right: -10%;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, rgba(240,192,96,0.3), transparent);
+    top: -2px;
+    animation: scanSweep 3s ease-in-out infinite;
+  }
+  @keyframes scanSweep {
+    0%, 100% { top: -2px; opacity: 0; }
+    10%  { opacity: 1; }
+    90%  { opacity: 1; }
+    100% { top: 102%; opacity: 0; }
+  }
+
+  /* Spring burst (fox entrance) */
+  @keyframes springBurst {
+    0%   { transform: scale(0); opacity: 0; filter: blur(20px); }
+    50%  { transform: scale(1.12); opacity: 1; filter: blur(0); }
+    70%  { transform: scale(0.94); }
+    85%  { transform: scale(1.03); }
+    100% { transform: scale(1); opacity: 1; filter: blur(0); }
+  }
+
+  /* Awaken text stagger — triggered by .animate-in class */
+  #screen-awaken .awaken-text,
+  #screen-awaken .awaken-tags,
+  #screen-awaken .awaken-note,
+  #screen-awaken .awaken-btn,
+  #screen-awaken .awaken-btn.secondary {
+    opacity: 0;
+  }
+  #screen-awaken .awaken-text.animate-in {
+    animation: springSlideUp 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) 0.35s forwards;
+  }
+  #screen-awaken .awaken-tags.animate-in {
+    animation: springSlideUp 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) 0.5s forwards;
+  }
+  #screen-awaken .awaken-note.animate-in {
+    animation: springSlideUp 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) 0.65s forwards;
+  }
+  #screen-awaken .awaken-btn.animate-in {
+    animation: springSlideUp 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) 0.8s forwards;
+  }
+  #screen-awaken .awaken-btn.secondary.animate-in {
+    animation: springSlideUp 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) 0.9s forwards;
+  }
+
+  /* ══════════ SPRING PHYSICS KEYFRAMES ══════════ */
+  @keyframes springIn {
+    0%   { transform: scale(0.5); opacity: 0; }
+    55%  { transform: scale(1.06); opacity: 1; }
+    75%  { transform: scale(0.96); }
+    100% { transform: scale(1); opacity: 1; }
+  }
+  @keyframes springSlideUp {
+    0%   { transform: translateY(30px); opacity: 0; }
+    60%  { transform: translateY(-4px); opacity: 1; }
+    100% { transform: translateY(0); opacity: 1; }
+  }
+  @keyframes springSlideRight {
+    0%   { transform: translateX(40px); opacity: 0; }
+    60%  { transform: translateX(-3px); opacity: 1; }
+    100% { transform: translateX(0); opacity: 1; }
+  }
+  @keyframes springSlideLeft {
+    0%   { transform: translateX(-40px); opacity: 0; }
+    60%  { transform: translateX(3px); opacity: 1; }
+    100% { transform: translateX(0); opacity: 1; }
+  }
+
+  /* Directional transition overrides */
+  .screen.forward {
+    transform: translateX(40px) scale(0.97);
+  }
+  .screen.backward {
+    transform: translateX(-40px) scale(0.97);
+  }
+  .screen.active.forward,
+  .screen.active.backward {
+    transform: translateX(0) scale(1);
+  }
+
+  /* ══════════ STAGGER DELAYS ══════════ */
+  .chat-msg:nth-child(1) { animation-delay: 0ms; }
+  .chat-msg:nth-child(2) { animation-delay: 40ms; }
+  .chat-msg:nth-child(3) { animation-delay: 80ms; }
+  .chat-msg:nth-child(4) { animation-delay: 120ms; }
+  .chat-msg:nth-child(5) { animation-delay: 160ms; }
+  .chat-msg:nth-child(6) { animation-delay: 200ms; }
+  .chat-msg:nth-child(7) { animation-delay: 240ms; }
+  .chat-msg:nth-child(8) { animation-delay: 280ms; }
+  .chat-msg:nth-child(9) { animation-delay: 320ms; }
+  .chat-msg:nth-child(10) { animation-delay: 360ms; }
+
+  /* ══════════ FOCUS-VISIBLE ══════════ */
+  :focus-visible {
+    outline: 2px solid var(--zhihu-blue-glow);
+    outline-offset: 3px;
+    border-radius: 6px;
+  }
+  button:focus-visible, .chat-option:focus-visible {
+    outline: 2px solid var(--zhihu-blue-glow);
+    outline-offset: 2px;
+  }
+
+  /* ══════════ PORTAL BURST OVERLAY ══════════ */
+  .portal-overlay {
+    position: absolute;
+    inset: 0;
+    z-index: 30;
+    pointer-events: none;
+    opacity: 0;
+    background: radial-gradient(circle at var(--portal-x, 50%) var(--portal-y, 90%), rgba(240,192,96,0.6) 0%, rgba(240,192,96,0.2) 15%, rgba(26,111,255,0.08) 35%, transparent 60%);
+    transition: opacity 0.15s ease;
+  }
+  .portal-overlay.bursting {
+    opacity: 1;
+    animation: portalExpand 0.55s cubic-bezier(0.25, 0, 0, 1) forwards;
+  }
+  @keyframes portalExpand {
+    0%   { background: radial-gradient(circle at var(--portal-x, 50%) var(--portal-y, 90%), rgba(240,192,96,1) 0%, rgba(240,192,96,0.3) 8%, transparent 15%); }
+    100% { background: radial-gradient(circle at var(--portal-x, 50%) var(--portal-y, 90%), rgba(240,192,96,0) 0%, rgba(240,192,96,0.05) 30%, rgba(26,111,255,0.02) 60%, transparent 100%); }
+  }
+
+  /* ══════════ FLY CLONE (fox flies between screens) ══════════ */
+  .fly-clone {
+    position: absolute;
+    z-index: 35;
+    pointer-events: none;
+    opacity: 0;
+    transition: none;
+  }
+  .fly-clone.flying {
+    transition: all 0.45s cubic-bezier(0.25, 0, 0, 1);
+  }
+  .fly-clone .fox-layered {
+    width: 100%;
+    height: 100%;
+  }
+
+  /* ══════════ GOLDEN PARTICLES ══════════ */
+  .particle-container {
+    position: absolute;
+    inset: 0;
+    z-index: 28;
+    pointer-events: none;
+  }
+  .particle {
+    position: absolute;
+    width: 3px;
+    height: 3px;
+    border-radius: 50%;
+    background: var(--accent-gold);
+    animation: particleFly 1.8s ease-out forwards;
+  }
+  @keyframes particleFly {
+    0%   { transform: translate(0, 0) scale(1); opacity: 0.8; }
+    100% { transform: translate(var(--px), var(--py)) scale(0); opacity: 0; }
+  }
+
+  /* ══════════ FOX THINKING GLOW ══════════ */
+  .fox-avatar.thinking {
+    animation: thinkingPulse 1.2s ease-in-out infinite;
+  }
+  @keyframes thinkingPulse {
+    0%, 100% { box-shadow: 0 0 18px rgba(240,192,96,0.12); }
+    50% { box-shadow: 0 0 32px rgba(240,192,96,0.35), 0 0 60px rgba(240,192,96,0.1); }
+  }
+
+  /* ══════════ REDUCED MOTION ══════════ */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+    .screen {
+      transition: opacity 0.3s ease;
+      transform: none;
+    }
+    .screen.active { transform: none; }
+    .screen.forward, .screen.backward { transform: none; }
+    .portal-overlay.bursting { animation: none; opacity: 0; }
+    .fly-clone.flying { transition: none; opacity: 0; }
+    .awaken-fox-3d { animation: none; opacity: 1; transform: none; filter: none; }
+    .awaken-text, .awaken-tags, .awaken-note, .awaken-btn, .awaken-btn.secondary {
+      animation: none; opacity: 1;
+    }
+    .hologram-ring { display: none; }
+    .scan-line { display: none; }
+    .particle { display: none; }
+  }
+
+  /* ══════════ RESTART BUTTON ══════════ */
+  .restart-link {
+    display: block;
+    margin-top: 36px;
+    font-size: 13px;
+    color: var(--text-muted);
+    cursor: pointer;
+    background: none;
+    border: none;
+    font-family: var(--font-stack);
+    letter-spacing: 0.5px;
+    transition: color 0.3s;
+    animation: fadeInScale 0.6s ease 1.6s both;
+  }
+  .restart-link:hover { color: var(--text-secondary); }
+</style>
+</head>
+<body>
+
+<!-- 刘看山官方 3D 形象素材 -->
+
+<div class="phone-frame" id="app">
+  <div class="ambient-bg"></div>
+  <!-- Portal burst overlay -->
+  <div class="portal-overlay" id="portal-overlay"></div>
+  <!-- Particle container -->
+  <div class="particle-container" id="particle-container"></div>
+  <!-- Fly clone container -->
+  <div class="fly-clone" id="fly-clone"></div>
+
+  <!-- ═══════════ SCREEN 0: FEED ═══════════ -->
+  <div class="screen active" id="screen-feed">
+    <div class="feed-header">
+      <div class="feed-logo">知</div>
+      <div class="feed-search">搜索你感兴趣的内容...</div>
+    </div>
+    <div class="feed-content">
+      <div class="feed-card">
+        <h3>二十岁一事无成还有救吗？</h3>
+        <p>今年大二，感觉每天都在混日子。专业课听不懂，社团活动也不想参加。看着周围的同学都在往前跑，只有我停在原地...</p>
+        <div class="meta"><span>2.3k 赞同</span><span>847 评论</span><span>1.2k 收藏</span></div>
+      </div>
+      <div class="feed-card">
+        <h3>为什么有些人明明很普通却活得那么快乐？</h3>
+        <p>我很早就接受了自己是个普通人的事实，但接受之后呢？然后就不知道该往哪走了...</p>
+        <div class="meta"><span>4.1k 赞同</span><span>1.2k 评论</span><span>2.8k 收藏</span></div>
+      </div>
+      <div class="feed-card">
+        <h3>你是什么时候发现自己只是个普通人的？</h3>
+        <p>小时候以为自己长大了会成为一个很厉害的人。现在长大了，才发现厉害的人永远是少数。但我还是不甘心...</p>
+        <div class="meta"><span>6.7k 赞同</span><span>2.3k 评论</span><span>3.1k 收藏</span></div>
+      </div>
+      <div class="feed-card">
+        <h3>人在迷茫的时候应该做什么？</h3>
+        <p>已经大三了，不知道自己要考研还是工作。每天都很焦虑，但什么都不想做。这种状态已经持续半年了...</p>
+        <div class="meta"><span>8.9k 赞同</span><span>3.4k 评论</span><span>5.6k 收藏</span></div>
+      </div>
+    </div>
+
+    <div class="notif-overlay">
+      <div class="notif-toast" id="notif-toast" onclick="goToAwaken()" role="button" aria-label="打开刘看山系统通知" tabindex="0">
+        <div class="notif-avatar"><img class="fox-img" src="kanshan-main-128.webp" alt="刘看山"></div>
+        <div class="notif-body">
+          <div class="title">恭喜宿主觉醒【人生主线系统】</div>
+          <div class="subtitle">刘看山 · 现在</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ═══════════ SCREEN 1: AWAKEN ═══════════ -->
+  <div class="screen" id="screen-awaken">
+    <div class="awaken-fox-3d" id="awaken-fox-3d">
+      <div class="hologram-ring ring-1"></div>
+      <div class="hologram-ring ring-2"></div>
+      <div class="fox-layered awaken-layered">
+        <img class="fox-layer shadow" src="kanshan-shadow.webp" alt="">
+        <img class="fox-layer main" src="kanshan-main-256.webp" alt="刘看山">
+        <img class="fox-layer reflection" src="kanshan-reflection.webp" alt="">
+      </div>
+      <div class="scan-line"></div>
+    </div>
+    <div class="awaken-text">检测到宿主近期关键词</div>
+    <div class="awaken-tags">
+      <span class="awaken-tag">深夜emo</span>
+      <span class="awaken-tag">专业课划水</span>
+      <span class="awaken-tag">收藏夹吃灰</span>
+      <span class="awaken-tag">反复搜索"人生的意义"</span>
+    </div>
+    <div class="awaken-note">别紧张。这是基于你授权后的知乎数据做的初步侧写。<br><br>现在，想不想玩个真的游戏？<br><strong>一个——关于你自己的游戏。</strong></div>
+    <button class="awaken-btn" onclick="goToMirror()">好</button>
+    <button class="awaken-btn secondary" onclick="goToFeed()">不了</button>
+  </div>
+
+  <!-- ═══════════ SCREEN 2: MIRROR HALL ═══════════ -->
+  <div class="screen" id="screen-mirror">
+    <div class="mirror-header">
+      <div class="fox-mini"><img class="fox-img" src="kanshan-main-64.webp" alt="刘看山"></div>
+      <span>刘看山 · 人生主线系统</span>
+    </div>
+    <div class="mirror-chat" id="mirror-chat" role="log" aria-live="polite"></div>
+  </div>
+
+  <!-- ═══════════ SCREEN 3: COMPASS ═══════════ -->
+  <div class="screen" id="screen-compass">
+    <div class="compass-header">
+      <div class="fox-stat"><img class="fox-img" src="kanshan-main-128.webp" alt="刘看山"></div>
+      <h2>你的方向盘</h2>
+    </div>
+    <div class="radar-container">
+      <canvas id="radar-canvas" width="540" height="540"></canvas>
+    </div>
+    <div class="discovery-card">
+      <div class="label">刘看山发现</div>
+      <div class="finding" id="discovery-text"></div>
+    </div>
+    <div class="action-card" onclick="goToAnswer()">
+      <div class="action-label">一个行动</div>
+      <div class="action-title" id="action-title"></div>
+      <div class="action-why" id="action-why"></div>
+      <div class="action-arrow">→</div>
+    </div>
+    <div class="fox-quote">我不催你。<br>这周五之前，你做了的话，我会知道。</div>
+    <button class="answer-back" style="width:100%;max-width:none;margin-top:18px;padding:13px;border-radius:24px;font-size:14px;" onclick="goToMirror()">← 返回对话</button>
+  </div>
+
+  <!-- ═══════════ SCREEN 4: ANSWER ═══════════ -->
+  <div class="screen" id="screen-answer">
+    <div class="answer-question">二十岁，感觉人生已经完蛋了怎么办？</div>
+    <textarea class="answer-textarea" id="answer-input" placeholder="写下你的回答..." aria-label="写下你的回答"></textarea>
+    <button class="answer-submit" onclick="submitAnswer()">发布回答</button>
+    <button class="answer-submit answer-back" onclick="goToCompass()">← 返回</button>
+  </div>
+
+  <!-- ═══════════ SCREEN 5: COMPLETION ═══════════ -->
+  <div class="screen" id="screen-complete">
+    <div class="fox-layered">
+      <img class="fox-layer shadow" src="kanshan-shadow.webp" alt="">
+      <img class="fox-layer main" src="kanshan-main-256.webp" alt="刘看山">
+      <img class="fox-layer reflection" src="kanshan-reflection.webp" alt="">
+    </div>
+    <div class="complete-words">收到了。</div>
+    <div class="complete-sub">刘看山的头像亮了一下，然后安静地熄灭。</div>
+    <div class="fox-badge">首次行动确认</div>
+    <button class="restart-link" onclick="restartDemo()">再来一次</button>
+  </div>
+
+</div>
+
+<script>
+const state = { currentRound: 0, userChoices: [], mirrorDone: false, currentScreen: 'screen-feed' };
+const screenOrder = ['screen-feed', 'screen-awaken', 'screen-mirror', 'screen-compass', 'screen-answer', 'screen-complete'];
+
+function showScreen(id, direction) {
+  const target = document.getElementById(id);
+  if (!target) return;
+  const dir = direction || (screenOrder.indexOf(id) >= screenOrder.indexOf(state.currentScreen) ? 'forward' : 'backward');
+  document.querySelectorAll('.screen').forEach(s => {
+    s.classList.remove('active', 'forward', 'backward');
+  });
+  target.classList.add(dir);
+  requestAnimationFrame(() => { target.classList.add('active'); });
+  state.currentScreen = id;
+
+  // Particles for completion screen
+  if (id === 'screen-complete') {
+    setTimeout(() => spawnParticles(50, 40, 25), 300);
+  }
+}
+
+function goToAwaken() {
+  const toast = document.getElementById('notif-toast');
+  const portal = document.getElementById('portal-overlay');
+  if (!toast || !portal) { showScreen('screen-awaken'); return; }
+
+  // Calculate portal origin from notification avatar position
+  const avatar = toast.querySelector('.notif-avatar');
+  const rect = avatar ? avatar.getBoundingClientRect() : toast.getBoundingClientRect();
+  const phoneRect = document.getElementById('app').getBoundingClientRect();
+  const px = ((rect.left + rect.width / 2 - phoneRect.left) / phoneRect.width) * 100;
+  const py = ((rect.top + rect.height / 2 - phoneRect.top) / phoneRect.height) * 100;
+  portal.style.setProperty('--portal-x', px + '%');
+  portal.style.setProperty('--portal-y', py + '%');
+
+  // Hide toast immediately
+  toast.classList.remove('visible');
+
+  // Portal burst sequence
+  portal.classList.add('bursting');
+  spawnParticles(px, py, 30);
+
+  setTimeout(() => {
+    portal.classList.remove('bursting');
+    showScreen('screen-awaken');
+    // Re-trigger awaken fox entrance animation
+    const fox3d = document.getElementById('awaken-fox-3d');
+    if (fox3d) {
+      fox3d.style.animation = 'none';
+      fox3d.offsetHeight; // force reflow
+      fox3d.style.animation = '';
+    }
+    // Trigger stagger animations on text elements
+    document.querySelectorAll('#screen-awaken .awaken-text, #screen-awaken .awaken-tags, #screen-awaken .awaken-note, #screen-awaken .awaken-btn').forEach(el => {
+      el.classList.remove('animate-in');
+      el.offsetHeight; // force reflow
+      el.classList.add('animate-in');
+    });
+    spawnParticles(50, 42, 20);
+  }, 450);
+}
+
+function goToFeed() { showScreen('screen-feed'); }
+function goToCompass() { showScreen('screen-compass'); setTimeout(drawRadar, 250); }
+function goToAnswer() { showScreen('screen-answer'); }
+
+setTimeout(() => {
+  const toast = document.getElementById('notif-toast');
+  if (toast) toast.classList.add('visible');
+}, 2000);
+
+function scrollChat() {
+  const c = document.getElementById('mirror-chat');
+  requestAnimationFrame(() => { c.scrollTop = c.scrollHeight; });
+}
+
+const rounds = [
+  {
+    foxMsg: "我正在读你公开的收藏夹和点赞。只读你愿意让别人看到的部分。<br><br>我注意到一件事——你收藏夹里最多的三类话题，去年是「学习方法」「编程入门」「英语学习」。今年变成了「职业迷茫」「人生低谷」「如何找到热爱」。<br><br>你自己注意到了吗？",
+    options: [
+      { text: "没有。但你说得对。" },
+      { text: "焦虑到一半被你打断了。" },
+      { text: "能不聊这个吗。" },
+    ],
+    type: "choice",
+  },
+  {
+    foxMsg: "还有一件事。<br><br>你点赞过好几条「人应该接受自己的平庸」。<br>但你又收藏了一个叫「大器晚成的100个例子」的收藏夹。<br><br>你在给自己留后路。",
+    options: [
+      { text: "你一个狐狸懂什么叫后路。" },
+      { text: "……你继续说。" },
+      { text: "所以呢。" },
+    ],
+    type: "choice",
+  },
+  {
+    foxMsg: "三个月前你在深夜发了一条想法，写的是「好累」。<br><br>你设置了仅自己可见。我没读那条。<br><br>但我读到了你在同一天，给一个陌生人的问题写了500字的回答。那个问题叫——「考研失败后怎么走出来」。",
+    options: [],
+    type: "pause",
+    pauseAfter: 3000,
+    followUp: "那个写了500字回答的人——<br><br>你觉得他现在需要什么？",
+    inputPlaceholder: "写一句话...",
+  },
+];
+
+function renderMirrorRound(idx) {
+  const container = document.getElementById('mirror-chat');
+  const round = rounds[idx];
+
+  const foxMsg = document.createElement('div');
+  foxMsg.className = 'chat-msg from-fox';
+  foxMsg.innerHTML = `<div class="chat-avatar fox-avatar"><img class="fox-img" src="kanshan-main-64.webp" alt="刘看山"></div><div class="chat-bubble">${round.foxMsg}</div>`;
+  container.appendChild(foxMsg);
+  scrollChat();
+
+  if (round.type === 'choice') {
+    setTimeout(() => {
+      const optsDiv = document.createElement('div');
+      optsDiv.className = 'chat-options';
+      optsDiv.id = `options-${idx}`;
+      round.options.forEach((opt, i) => {
+        const btn = document.createElement('div');
+        btn.className = 'chat-option';
+        btn.textContent = opt.text;
+        btn.onclick = () => handleChoice(idx, i, opt);
+        optsDiv.appendChild(btn);
+      });
+      container.appendChild(optsDiv);
+      scrollChat();
+    }, 700);
+  }
+
+  if (round.type === 'pause') {
+    setTimeout(() => {
+      // Typing dots + fox thinking glow
+      const lastFoxAvatar = container.querySelector('.chat-msg.from-fox:last-of-type .fox-avatar');
+      if (lastFoxAvatar) lastFoxAvatar.classList.add('thinking');
+      const dots = document.createElement('div');
+      dots.className = 'typing-dots';
+      dots.id = `dots-${idx}`;
+      dots.innerHTML = '<span></span><span></span><span></span>';
+      container.appendChild(dots);
+      scrollChat();
+
+      setTimeout(() => {
+        if (dots.parentNode) dots.remove();
+        if (lastFoxAvatar) lastFoxAvatar.classList.remove('thinking');
+        const followDiv = document.createElement('div');
+        followDiv.className = 'chat-msg from-fox';
+        followDiv.innerHTML = `<div class="chat-avatar fox-avatar"><img class="fox-img" src="kanshan-main-64.webp" alt="刘看山"></div><div class="chat-bubble">${round.followUp}</div>`;
+        container.appendChild(followDiv);
+        scrollChat();
+
+        setTimeout(() => {
+          const inputRow = document.createElement('div');
+          inputRow.className = 'chat-input-row';
+          inputRow.id = `input-${idx}`;
+          inputRow.innerHTML = `<input type="text" placeholder="${round.inputPlaceholder}" id="free-input-${idx}"><button id="send-btn-${idx}" disabled>发送</button>`;
+          container.appendChild(inputRow);
+          scrollChat();
+
+          const input = document.getElementById(`free-input-${idx}`);
+          const btn = document.getElementById(`send-btn-${idx}`);
+          input.addEventListener('input', () => { btn.disabled = input.value.trim() === ''; });
+          input.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && input.value.trim()) handleFreeInput(idx, input.value.trim());
+          });
+          btn.addEventListener('click', () => {
+            if (input.value.trim()) handleFreeInput(idx, input.value.trim());
+          });
+          input.focus();
+        }, 500);
+      }, round.pauseAfter);
+    }, 900);
+  }
+}
+
+function handleChoice(idx, optIdx, opt) {
+  state.userChoices.push({ round: idx, type: 'choice', index: optIdx, text: opt.text });
+  const container = document.getElementById('mirror-chat');
+  const userMsg = document.createElement('div');
+  userMsg.className = 'chat-msg from-user';
+  userMsg.innerHTML = `<div class="chat-bubble">${opt.text}</div>`;
+  container.appendChild(userMsg);
+  scrollChat();
+  const optsDiv = document.getElementById(`options-${idx}`);
+  if (optsDiv) optsDiv.remove();
+  state.currentRound++;
+  setTimeout(() => {
+    if (state.currentRound < rounds.length) renderMirrorRound(state.currentRound);
+    else goToCompass();
+  }, 900);
+}
+
+function handleFreeInput(idx, text) {
+  state.userChoices.push({ round: idx, type: 'free', text });
+  const container = document.getElementById('mirror-chat');
+  const userMsg = document.createElement('div');
+  userMsg.className = 'chat-msg from-user';
+  userMsg.innerHTML = `<div class="chat-bubble">${escapeHtml(text)}</div>`;
+  container.appendChild(userMsg);
+  scrollChat();
+  const inputRow = document.getElementById(`input-${idx}`);
+  if (inputRow) inputRow.remove();
+  state.currentRound++;
+  setTimeout(() => {
+    if (state.currentRound < rounds.length) {
+      renderMirrorRound(state.currentRound);
+    } else {
+      const finalMsg = document.createElement('div');
+      finalMsg.className = 'chat-msg from-fox';
+      finalMsg.innerHTML = `<div class="chat-avatar fox-avatar"><img class="fox-img" src="kanshan-main-64.webp" alt="刘看山"></div><div class="chat-bubble">我知道了。<br><br>让我整理一下。</div>`;
+      container.appendChild(finalMsg);
+      scrollChat();
+      setTimeout(() => goToCompass(), 1400);
+    }
+  }, 900);
+}
+
+function goToMirror() {
+  state.currentRound = 0;
+  state.userChoices = [];
+  document.getElementById('mirror-chat').innerHTML = '';
+
+  // FLIP fly animation: awaken fox → mirror header fox
+  const awakenFox = document.getElementById('awaken-fox-3d');
+  const flyClone = document.getElementById('fly-clone');
+  if (awakenFox && flyClone) {
+    const fromRect = awakenFox.querySelector('.fox-layered').getBoundingClientRect();
+    // Clone the fox-layered HTML into the fly element
+    flyClone.innerHTML = awakenFox.querySelector('.fox-layered').outerHTML;
+    flyClone.style.cssText = '';
+    flyClone.style.position = 'absolute';
+    flyClone.style.left = '0'; flyClone.style.top = '0';
+    flyClone.style.width = fromRect.width + 'px';
+    flyClone.style.height = fromRect.height + 'px';
+    flyClone.style.transform = 'translate(' + (fromRect.left - document.getElementById('app').getBoundingClientRect().left) + 'px, ' + (fromRect.top - document.getElementById('app').getBoundingClientRect().top) + 'px)';
+    flyClone.style.opacity = '1';
+    flyClone.style.zIndex = '35';
+    flyClone.classList.remove('flying');
+    flyClone.offsetHeight; // force reflow
+
+    showScreen('screen-mirror');
+
+    // Get target position (mirror header fox mini)
+    requestAnimationFrame(() => {
+      const target = document.querySelector('.mirror-header .fox-mini');
+      if (target) {
+        const toRect = target.getBoundingClientRect();
+        const appRect = document.getElementById('app').getBoundingClientRect();
+        flyClone.classList.add('flying');
+        flyClone.offsetHeight; // commit transition class
+        flyClone.style.transform = 'translate(' + (toRect.left - appRect.left) + 'px, ' + (toRect.top - appRect.top) + 'px)';
+        flyClone.style.width = toRect.width + 'px';
+        flyClone.style.height = toRect.height + 'px';
+        setTimeout(() => { flyClone.style.opacity = '0'; flyClone.classList.remove('flying'); }, 480);
+      } else {
+        flyClone.style.opacity = '0';
+      }
+    });
+  } else {
+    showScreen('screen-mirror');
+  }
+
+  setTimeout(() => renderMirrorRound(0), 600);
+}
+
+function drawRadar() {
+  const canvas = document.getElementById('radar-canvas');
+  if (!canvas) return;
+  const ctx = canvas.getContext('2d');
+  const W = canvas.width, H = canvas.height;
+  const cx = W / 2, cy = H / 2;
+  const radius = 170;
+  const labels = ['好奇心', '行动力', '共情力', '安全感', '意义感'];
+  const values = [82, 28, 91, 35, 44];
+  const count = labels.length;
+
+  function drawStatic() {
+    ctx.clearRect(0, 0, W, H);
+    // Grid
+    for (let level = 1; level <= 5; level++) {
+      const r = (radius / 5) * level;
+      ctx.beginPath();
+      for (let i = 0; i < count; i++) {
+        const angle = (Math.PI * 2 * i) / count - Math.PI / 2;
+        const x = cx + r * Math.cos(angle), y = cy + r * Math.sin(angle);
+        i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+      }
+      ctx.closePath();
+      ctx.strokeStyle = level === 5 ? 'rgba(255,255,255,0.08)' : 'rgba(255,255,255,0.04)';
+      ctx.lineWidth = level === 5 ? 1.2 : 0.8;
+      ctx.stroke();
+    }
+    // Axes
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count - Math.PI / 2;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy);
+      ctx.lineTo(cx + radius * Math.cos(angle), cy + radius * Math.sin(angle));
+      ctx.strokeStyle = 'rgba(255,255,255,0.04)';
+      ctx.lineWidth = 0.8;
+      ctx.stroke();
+    }
+    // Labels
+    ctx.fillStyle = '#8B8F98';
+    ctx.font = 'bold 26px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count - Math.PI / 2;
+      const x = cx + (radius + 40) * Math.cos(angle);
+      const y = cy + (radius + 40) * Math.sin(angle);
+      ctx.fillText(labels[i], x, y);
+    }
+  }
+
+  function drawData(progress) {
+    // Data polygon
+    ctx.beginPath();
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count - Math.PI / 2;
+      const val = values[i] * progress;
+      const x = cx + radius * (val / 100) * Math.cos(angle);
+      const y = cy + radius * (val / 100) * Math.sin(angle);
+      i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+    }
+    ctx.closePath();
+    ctx.shadowColor = 'rgba(26,111,255,0.5)';
+    ctx.shadowBlur = 20;
+    ctx.fillStyle = 'rgba(26,111,255,0.12)';
+    ctx.fill();
+    ctx.shadowBlur = 0;
+    ctx.strokeStyle = 'rgba(26,111,255,0.5)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Data points & value labels
+    for (let i = 0; i < count; i++) {
+      const angle = (Math.PI * 2 * i) / count - Math.PI / 2;
+      const val = values[i] * progress;
+      const x = cx + radius * (val / 100) * Math.cos(angle);
+      const y = cy + radius * (val / 100) * Math.sin(angle);
+      // Glow dot
+      ctx.beginPath();
+      ctx.arc(x, y, 8, 0, Math.PI * 2);
+      ctx.fillStyle = 'rgba(26,111,255,0.2)';
+      ctx.fill();
+      // Core dot
+      ctx.beginPath();
+      ctx.arc(x, y, 5, 0, Math.PI * 2);
+      ctx.fillStyle = '#1A6FFF';
+      ctx.fill();
+      ctx.strokeStyle = '#080C15';
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      // Value text
+      ctx.fillStyle = '#D8DCE5';
+      ctx.font = 'bold 22px -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+      ctx.fillText(Math.round(val).toString(), x - 18 * Math.cos(angle), y - 18 * Math.sin(angle));
+    }
+  }
+
+  drawStatic();
+
+  const start = performance.now();
+  const duration = 650;
+  function animate(now) {
+    const elapsed = now - start;
+    const raw = Math.min(elapsed / duration, 1);
+    const eased = 1 - Math.pow(1 - raw, 3);
+    drawStatic();
+    drawData(eased);
+    if (raw < 1) requestAnimationFrame(animate);
+    else {
+      drawStatic();
+      drawData(1);
+    }
+  }
+  requestAnimationFrame(animate);
+
+  document.getElementById('discovery-text').textContent =
+    '你一直在找一件「不会被AI替代」的事。但从你的数据看，你最擅长的事是AI永远做不到的：在一个崩溃的陌生人面前不说教。';
+  document.getElementById('action-title').textContent = '去回答：「二十岁，感觉人生已经完蛋了怎么办」';
+  document.getElementById('action-why').textContent =
+    '问这个问题的人，和三个月前在深夜写下「好累」的你很像。但当时有人帮了你——那个写500字回答的人，就是你。';
+}
+
+function submitAnswer() {
+  const input = document.getElementById('answer-input');
+  if (!input.value.trim()) {
+    input.value = '我今年也二十岁。\n\n就在刚才，有一只狐狸跟我说，害怕是因为在乎。\n\n你能问出这个问题，说明你正在乎自己的人生。这已经很厉害了。\n\n我也不知道怎么办。但你今晚发的这个问题，让我觉得自己不是一个人。\n\n谢谢。';
+    setTimeout(() => showScreen('screen-complete'), 400);
+    return;
+  }
+  showScreen('screen-complete');
+}
+
+function spawnParticles(px, py, count) {
+  const container = document.getElementById('particle-container');
+  if (!container) return;
+  for (let i = 0; i < count; i++) {
+    const p = document.createElement('span');
+    p.className = 'particle';
+    const angle = Math.random() * Math.PI * 2;
+    const dist = 60 + Math.random() * 140;
+    p.style.left = px + '%';
+    p.style.top = py + '%';
+    p.style.setProperty('--px', Math.cos(angle) * dist + 'px');
+    p.style.setProperty('--py', Math.sin(angle) * dist + 'px');
+    p.style.animationDelay = Math.random() * 0.3 + 's';
+    p.style.width = (2 + Math.random() * 3) + 'px';
+    p.style.height = p.style.width;
+    container.appendChild(p);
+    setTimeout(() => { if (p.parentNode) p.remove(); }, 2200);
+  }
+}
+
+function escapeHtml(str) {
+  const div = document.createElement('div');
+  div.textContent = str;
+  return div.innerHTML;
+}
+
+function restartDemo() {
+  state.currentRound = 0;
+  state.userChoices = [];
+  state.mirrorDone = false;
+  document.getElementById('mirror-chat').innerHTML = '';
+  document.getElementById('answer-input').value = '';
+  // Clean up portal, particles, fly clone
+  const portal = document.getElementById('portal-overlay');
+  if (portal) portal.classList.remove('bursting');
+  const particles = document.getElementById('particle-container');
+  if (particles) particles.innerHTML = '';
+  const flyClone = document.getElementById('fly-clone');
+  if (flyClone) { flyClone.style.opacity = '0'; flyClone.classList.remove('flying'); }
+  showScreen('screen-feed');
+  const toast = document.getElementById('notif-toast');
+  if (toast) { toast.classList.remove('visible'); }
+  setTimeout(() => { if (toast) toast.classList.add('visible'); }, 1500);
+}
+
+console.log('<img class="fox-img" src="kanshan-main-64.webp" alt="刘看山"> 刘看山 AI 任务系统 · Demo v2');
+console.log('  镜厅 + 方向盘 + 收到了');
+console.log('  知乎 Hackathon | AI 脑洞实验室');
+</script>
+</body>
+</html>
